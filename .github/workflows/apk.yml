@@ -1,4 +1,3 @@
-
 name: APK
 on: [push, workflow_dispatch]
 jobs:
@@ -10,7 +9,21 @@ jobs:
         with: { distribution: temurin, java-version: '17' }
       - uses: gradle/actions/setup-gradle@v4
         with: { gradle-version: '9.7.1' }
-      - run: unzip -o app.zip && gradle assembleDebug --stacktrace
+      - name: Compilar
+        run: |
+          unzip -o app.zip
+          set +e
+          gradle assembleDebug --console=plain --stacktrace > build.log 2>&1
+          code=$?
+          if [ $code -ne 0 ]; then
+            echo '## ERRORES DE COMPILACION' >> $GITHUB_STEP_SUMMARY
+            echo '```' >> $GITHUB_STEP_SUMMARY
+            grep -nE "^e: |error:|What went wrong|Could not|Caused by|Unresolved|FAILED" -A2 build.log | head -60 >> $GITHUB_STEP_SUMMARY
+            echo '```' >> $GITHUB_STEP_SUMMARY
+          fi
+          exit $code
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: build-log, path: build.log }
       - uses: actions/upload-artifact@v4
         with: { name: camara-srt, path: app/build/outputs/apk/debug/app-debug.apk }
- 
